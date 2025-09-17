@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en" >
+<head>
+  <meta charset="UTF-8">
+  <title>Untitled</title>
+  
+
+</head>
+<body>
+<!-- partial:index.partial.html -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Interactive Calendar</title>
+  <style>
+    :root{
+      --bg:#0f1724; --card:#0b1220; --muted:#9aa6b2; --accent:#7c3aed; --accent-2:#06b6d4; --today:#ffeb3b;
+      --fw: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:var(--fw);background:linear-gradient(180deg,#071124 0%,#07182b 100%);color:#e6eef6}
+    .wrap{max-width:980px;margin:36px auto;padding:20px}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.08)); border-radius:12px; padding:18px; box-shadow:0 6px 24px rgba(2,6,23,0.6);}
+
+    header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+    .title{display:flex;flex-direction:column}
+    h1{margin:0;font-size:20px}
+    p.lead{margin:0;color:var(--muted);font-size:13px}
+
+    .controls{display:flex;gap:8px;align-items:center}
+    button, select{background:transparent;border:1px solid rgba(255,255,255,0.06);padding:8px 10px;border-radius:8px;color:inherit;cursor:pointer}
+    button:hover{border-color:rgba(255,255,255,0.12)}
+
+    .calendar{display:grid;grid-template-columns:1fr 300px;gap:16px;margin-top:16px}
+
+    .month{background:transparent;padding:12px;border-radius:10px}
+    .month-head{display:flex;align-items:center;justify-content:space-between}
+    .month-title{font-weight:600}
+
+    .weekdays{display:grid;grid-template-columns:repeat(7,1fr);margin-top:12px;color:var(--muted);font-size:13px}
+    .days{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-top:8px}
+
+    .day{min-height:84px;padding:8px;border-radius:8px;background:linear-gradient(180deg,rgba(255,255,255,0.01),transparent);border:1px solid rgba(255,255,255,0.02);position:relative}
+    .day.inactive{opacity:0.22}
+    .day .date{font-weight:700}
+    .day .dot{position:absolute;bottom:8px;left:8px;font-size:11px;color:var(--muted)}
+    .day.today{outline:2px solid var(--accent);box-shadow:0 4px 18px rgba(124,58,237,0.12)}
+
+    /* sidebar */
+    .sidebar{background:linear-gradient(180deg,rgba(255,255,255,0.01),rgba(0,0,0,0.06));padding:12px;border-radius:10px}
+    .now{font-size:13px;color:var(--muted)}
+    .events{margin-top:12px}
+    .event{padding:8px;border-radius:8px;background:rgba(255,255,255,0.02);margin-bottom:8px;font-size:13px}
+
+    .form-row{display:flex;gap:8px;margin-top:8px}
+    input[type="text"], input[type="date"], textarea{flex:1;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+
+    .small{font-size:12px;color:var(--muted)}
+
+    @media (max-width:860px){
+      .calendar{grid-template-columns:1fr;}
+      .day{min-height:72px}
+      .sidebar{order:2}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <header>
+        <div class="title">
+          <h1>Interactive Calendar</h1>
+          <p class="lead">Navigate months, add simple events (stored locally).</p>
+        </div>
+        <div class="controls">
+          <button id="prevBtn" aria-label="Previous month">◀</button>
+          <button id="todayBtn">Today</button>
+          <button id="nextBtn" aria-label="Next month">▶</button>
+          <select id="firstDaySelect" title="Start week on">
+            <option value="0">Week starts: Sunday</option>
+            <option value="1">Week starts: Monday</option>
+          </select>
+        </div>
+      </header>
+
+      <div class="calendar">
+        <section class="month card" aria-label="Month calendar">
+          <div class="month-head">
+            <div class="month-title" id="monthTitle">Month Year</div>
+            <div class="small" id="monthSubtitle">—</div>
+          </div>
+
+          <div class="weekdays" id="weekdays"></div>
+          <div class="days" id="daysGrid" role="grid"></div>
+        </section>
+
+        <aside class="sidebar card" aria-label="Sidebar">
+          <div class="now">
+            <div id="nowDate">Today: —</div>
+            <div class="small" id="nowTime"></div>
+          </div>
+
+          <div class="events">
+            <h3 style="margin:8px 0">Events</h3>
+            <div id="eventsList" aria-live="polite"></div>
+          </div>
+
+          <div style="margin-top:12px">
+            <div class="small">Add event</div>
+            <div class="form-row">
+              <input type="date" id="evtDate">
+            </div>
+            <div class="form-row">
+              <input type="text" id="evtTitle" placeholder="Event title">
+            </div>
+            <div style="margin-top:8px;display:flex;gap:8px;">
+              <button id="addEvtBtn">Add</button>
+              <button id="clearBtn">Clear all</button>
+            </div>
+          </div>
+
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Simple calendar script with localStorage events
+    const monthTitle = document.getElementById('monthTitle');
+    const monthSubtitle = document.getElementById('monthSubtitle');
+    const weekdaysEl = document.getElementById('weekdays');
+    const daysGrid = document.getElementById('daysGrid');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const todayBtn = document.getElementById('todayBtn');
+    const nowDate = document.getElementById('nowDate');
+    const nowTime = document.getElementById('nowTime');
+    const eventsList = document.getElementById('eventsList');
+    const evtDate = document.getElementById('evtDate');
+    const evtTitle = document.getElementById('evtTitle');
+    const addEvtBtn = document.getElementById('addEvtBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const firstDaySelect = document.getElementById('firstDaySelect');
+
+    let today = new Date();
+    let view = new Date(today.getFullYear(), today.getMonth(), 1);
+
+    // Events stored as { 'YYYY-MM-DD': ["title1","title2"] }
+    function loadEvents(){
+      try{ return JSON.parse(localStorage.getItem('simpleCalendarEvents')||'{}'); }
+      catch(e){ return {}; }
+    }
+    function saveEvents(obj){ localStorage.setItem('simpleCalendarEvents', JSON.stringify(obj)); }
+
+    function formatYMD(d){
+      const y=d.getFullYear();
+      const m=('0'+(d.getMonth()+1)).slice(-2);
+      const day=('0'+d.getDate()).slice(-2);
+      return y+'-'+m+'-'+day;
+    }
+
+    function renderWeekdays(firstDay){
+      const names = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+      weekdaysEl.innerHTML='';
+      for(let i=0;i<7;i++){
+        const idx=(firstDay + i)%7;
+        const el = document.createElement('div'); el.textContent = names[idx]; weekdaysEl.appendChild(el);
+      }
+    }
+
+    function render(){
+      const events = loadEvents();
+      const fd = parseInt(firstDaySelect.value,10); // 0=sun,1=mon
+      renderWeekdays(fd);
+
+      const year = view.getFullYear();
+      const month = view.getMonth();
+      monthTitle.textContent = view.toLocaleString(undefined,{month:'long', year:'numeric'});
+      monthSubtitle.textContent = view.toLocaleString(undefined,{weekday:'long', month:'short', day:'numeric'});
+
+      daysGrid.innerHTML='';
+
+      // first day of month index
+      const firstOfMonth = new Date(year, month, 1);
+      let startIndex = (firstOfMonth.getDay() - fd + 7) % 7;
+
+      // days in month
+      const daysInMonth = new Date(year, month+1, 0).getDate();
+      const prevDays = new Date(year, month, 0).getDate();
+
+      // build grid: show previous month's trailing days
+      for(let i=0;i<startIndex;i++){
+        const d = prevDays - startIndex + 1 + i;
+        const cell = document.createElement('div'); cell.className='day inactive';
+        cell.innerHTML = `<div class="date">${d}</div>`;
+        daysGrid.appendChild(cell);
+      }
+
+      for(let d=1; d<=daysInMonth; d++){
+        const cellDate = new Date(year,month,d);
+        const cell = document.createElement('div'); cell.className='day';
+        const ymd = formatYMD(cellDate);
+        const isToday = (formatYMD(today) === ymd);
+        if(isToday) cell.classList.add('today');
+        cell.innerHTML = `<div class="date">${d}</div><div class="dot">${events[ymd] ? events[ymd].length + ' event(s)' : ''}</div>`;
+        cell.tabIndex = 0;
+        cell.addEventListener('click', ()=>{ showDayEvents(ymd); });
+        cell.addEventListener('keydown', (e)=>{ if(e.key==='Enter' || e.key===' ') showDayEvents(ymd); });
+        daysGrid.appendChild(cell);
+      }
+
+      // fill the rest of the last week with next month's days
+      const totalCells = daysGrid.children.length;
+      const remainder = (7 - (totalCells % 7)) % 7;
+      for(let i=1;i<=remainder;i++){
+        const cell = document.createElement('div'); cell.className='day inactive';
+        cell.innerHTML = `<div class="date">${i}</div>`;
+        daysGrid.appendChild(cell);
+      }
+
+      renderSidebar();
+    }
+
+    function renderSidebar(){
+      const events = loadEvents();
+      nowDate.textContent = 'Today: ' + today.toLocaleDateString();
+      nowTime.textContent = new Date().toLocaleTimeString();
+
+      eventsList.innerHTML='';
+      const keys = Object.keys(events).sort();
+      if(keys.length===0){ eventsList.innerHTML = '<div class="small">No events yet.</div>'; return; }
+      for(const k of keys){
+        const box = document.createElement('div'); box.className='event';
+        box.innerHTML = `<div style="font-weight:700">${k}</div><div class="small">${events[k].join(' · ')}</div>`;
+        eventsList.appendChild(box);
+      }
+    }
+
+    function showDayEvents(ymd){
+      const events = loadEvents();
+      const arr = events[ymd] || [];
+      const title = prompt(`Events for ${ymd}\n(Existing: ${arr.join(', ')})\n\nTo add a new event, type it below:`);
+      if(title && title.trim()){ arr.push(title.trim()); events[ymd] = arr; saveEvents(events); render(); }
+    }
+
+    prevBtn.addEventListener('click', ()=>{ view.setMonth(view.getMonth()-1); render(); });
+    nextBtn.addEventListener('click', ()=>{ view.setMonth(view.getMonth()+1); render(); });
+    todayBtn.addEventListener('click', ()=>{ view = new Date(today.getFullYear(), today.getMonth(), 1); render(); });
+
+    addEvtBtn.addEventListener('click', ()=>{
+      const d = evtDate.value; const t = evtTitle.value.trim();
+      if(!d || !t){ alert('Choose a date and type an event title.'); return; }
+      const events = loadEvents();
+      events[d] = events[d] || [];
+      events[d].push(t);
+      saveEvents(events);
+      evtTitle.value=''; evtDate.value=''; render();
+    });
+
+    clearBtn.addEventListener('click', ()=>{
+      if(confirm('Clear all saved events?')){ localStorage.removeItem('simpleCalendarEvents'); render(); }
+    });
+
+    firstDaySelect.addEventListener('change', ()=>{ render(); });
+
+    // initial render
+    render();
+
+    // update time every minute
+    setInterval(()=>{ nowTime.textContent = new Date().toLocaleTimeString(); }, 60_000);
+
+    // accessibility: keyboard navigation for next/prev using arrow keys on document
+    document.addEventListener('keydown', (e)=>{
+      if(e.key==='ArrowLeft') view.setMonth(view.getMonth()-1), render();
+      if(e.key==='ArrowRight') view.setMonth(view.getMonth()+1), render();
+      if(e.key==='t') view = new Date(today.getFullYear(), today.getMonth(), 1), render();
+    });
+
+    // helpful hint: allow drag to change month (mobile)
+    let startX=null;
+    daysGrid.addEventListener('touchstart', (e)=>{ startX = e.touches[0].clientX; });
+    daysGrid.addEventListener('touchend', (e)=>{
+      if(startX===null) return; const end = (e.changedTouches[0].clientX);
+      const diff = end - startX; if(Math.abs(diff)>40){ if(diff<0) view.setMonth(view.getMonth()+1); else view.setMonth(view.getMonth()-1); render(); }
+      startX=null;
+    });
+
+  </script>
+</body>
+</html>
+<!-- partial -->
+  
+</body>
+</html>
